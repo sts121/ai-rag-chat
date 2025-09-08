@@ -16,7 +16,74 @@ This system follows a modern, microservices-inspired architecture with the follo
 
 ### System Flow
 
-<add image>
+```mermaid
+flowchart TD
+    Start([🚀 User Query]) --> ChatController[📞 Chat Controller]
+    ChatController --> ChatService[🗨️ Chat Service]
+    ChatService --> SessionCheck{🔍 Session Management}
+    
+    SessionCheck -->|New Session| CreateSession[➕ Create Session]
+    SessionCheck -->|Existing Session| ValidateSession[✅ Validate Session]
+    
+    CreateSession --> GetContext[📖 Get Conversation Context]
+    ValidateSession --> GetContext
+    
+    GetContext --> ContextDecision{🤔 Has Context?}
+    ContextDecision -->|Yes| BuildContextual[📝 Build Contextual Prompt]
+    ContextDecision -->|No| UseOriginal[📄 Use Original Message]
+    
+    BuildContextual --> AgentInvoke[🤖 Invoke Agent]
+    UseOriginal --> AgentInvoke
+    
+    AgentInvoke --> RouterNode[🎯 Router Node]
+    RouterNode --> AIClassify[🧠 AI Classification]
+    AIClassify --> RouteDecision{🔀 Route Decision}
+    
+    RouteDecision -->|hybrid-rag| IntelligentRAGPath[🧠 Enhanced Hybrid RAG Path]
+    RouteDecision -->|off-topic| OffTopicPath[💭 Off-Topic Path]
+    
+    %% Enhanced Hybrid RAG Path (handles ALL content queries)
+    IntelligentRAGPath --> QueryAnalysis[🎯 AI Query Analysis<br/>Type: aggregate/specific/comparative/factual<br/>Scope: broad/focused<br/>Complexity: simple/complex]
+    QueryAnalysis --> ParameterOptimization[⚙️ Adaptive Parameter Tuning<br/>Weights/Snippets/Compression]
+    ParameterOptimization --> RAGCache{🗄️ QA Cache Check}
+    
+    RAGCache -->|Hit| ReturnQACached[⚡ Return Cached QA]
+    RAGCache -->|Miss| HybridRetrieval[🔄 Intelligent Hybrid Retrieval]
+    
+    HybridRetrieval --> DenseRetrieval[🎯 Dense Retrieval<br/>Adaptive Vector Similarity]
+    HybridRetrieval --> SparseRetrieval[📝 Sparse Retrieval<br/>Optimized Full-Text Search]
+    
+    DenseRetrieval --> CombineResults[🔀 Intelligent Combine & Rerank]
+    SparseRetrieval --> CombineResults
+    
+    CombineResults --> OptionalCompression{📦 Smart Compression?}
+    OptionalCompression -->|Yes| CompressSnippets[📊 AI-Powered Compression]
+    OptionalCompression -->|No| UseDirectSnippets[📄 Direct Snippet Assembly]
+    
+    CompressSnippets --> GenerateAnswer[🧠 Generate Intelligent Answer]
+    UseDirectSnippets --> GenerateAnswer
+    GenerateAnswer --> CacheQAResult[💾 Cache QA Result]
+    
+    %% Off-Topic Path
+    OffTopicPath --> OffTopicAI[🧠 AI Response Generation]
+    OffTopicAI --> PoliteResponse[😊 Generate Polite Response]
+    
+    %% Convergence
+    ReturnQACached --> SaveMessage[💾 Save Message]
+    CacheQAResult --> SaveMessage
+    PoliteResponse --> SaveMessage
+    
+    SaveMessage --> Response[📤 Return Response]
+    Response --> End([✅ End])
+    
+    %% Styling
+    style Start fill:#e1f5fe
+    style RouterNode fill:#e8f5e8
+    style IntelligentRAGPath fill:#f3e5f5
+    style OffTopicPath fill:#ffebee
+    style QueryAnalysis fill:#e8f5e8
+    style End fill:#e8f5e8
+```
 
 **Database Layer Details:**
 - **Article**: Stores metadata with full-text search capability
