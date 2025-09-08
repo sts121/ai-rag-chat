@@ -1,0 +1,335 @@
+<div class="app-container">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.collapsed]="sidebarCollapsed" [class.open]="!sidebarCollapsed">
+    <!-- Always visible toggle button -->
+    <button class="sidebar-toggle" (click)="toggleSidebar()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path *ngIf="!sidebarCollapsed" d="M3 12h18m-9-9-9 9 9 9"/>
+        <path *ngIf="sidebarCollapsed" d="M9 18l6-6-6-6"/>
+      </svg>
+    </button>
+    
+    <!-- Collapsed state: minimal new chat button -->
+    <button class="new-chat-btn-collapsed" *ngIf="sidebarCollapsed" (click)="startNewChat()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 5v14M5 12h14"/>
+      </svg>
+    </button>
+    
+    <!-- Expanded state: full header -->
+    <div class="sidebar-header" *ngIf="!sidebarCollapsed">
+      <button class="new-chat-btn" (click)="startNewChat()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        <span>New chat</span>
+      </button>
+    </div>
+
+    <div class="conversations-list" *ngIf="!sidebarCollapsed">
+      <div class="conversation-item" 
+           *ngFor="let conversation of conversations; let i = index"
+           [class.active]="currentConversationId === conversation.id"
+           (click)="selectConversation(conversation.id)">
+        <div class="conversation-title">{{ conversation.title }}</div>
+        <div class="conversation-timestamp">{{ conversation.lastMessage | date:'short' }}</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Chat Area -->
+  <main class="main-content">
+    <!-- Initial System Loading State -->
+    <div class="initial-loading-state" *ngIf="isSystemLoading">
+      <div class="loading-content">
+        <div class="loading-spinner-large">
+          <div class="spinner-large"></div>
+        </div>
+        <h2 class="loading-title">Preparing Your AI Assistant</h2>
+        <p class="loading-description">
+          Loading and processing articles for enhanced search capabilities...
+          <br>This happens only once during initial setup.
+        </p>
+        
+        <div class="progress-container">
+          <div class="progress-info">
+            <span class="progress-label">Processing Articles</span>
+            <span class="progress-percentage">{{ ingestionProgress.percentage }}%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" [style.width.%]="ingestionProgress.percentage"></div>
+          </div>
+          <div class="progress-details">
+            <div class="progress-text">
+              {{ ingestionProgress.current }} of {{ ingestionProgress.total }} articles processed
+            </div>
+            <div class="progress-time" *ngIf="ingestionStatus?.startedAt">
+              Started {{ getTimeElapsed() }}
+            </div>
+          </div>
+          
+          <!-- Enhanced Current Progress with Step Details -->
+          <div class="current-progress" *ngIf="ingestionStatus?.currentArticle">
+            <div class="current-article">
+              <span class="current-label">Currently processing:</span>
+              <span class="current-url">{{ getShortUrl(ingestionStatus!.currentArticle!) }}</span>
+            </div>
+            
+            <!-- Step Progress Indicators -->
+            <div class="step-progress" *ngIf="ingestionStatus?.processingDetails">
+              <div class="step-item" 
+                   [class.active]="ingestionStatus?.processingDetails?.fetchingContent"
+                   [class.completed]="!ingestionStatus?.processingDetails?.fetchingContent && hasStepCompleted('fetchingContent')">
+                <div class="step-indicator">
+                  <svg *ngIf="!ingestionStatus?.processingDetails?.fetchingContent && hasStepCompleted('fetchingContent')" 
+                       width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="20,6 9,17 4,12"/>
+                  </svg>
+                  <div *ngIf="ingestionStatus?.processingDetails?.fetchingContent" class="mini-spinner"></div>
+                  <div *ngIf="!ingestionStatus?.processingDetails?.fetchingContent && !hasStepCompleted('fetchingContent')" class="step-dot"></div>
+                </div>
+                <span class="step-label">Fetching</span>
+              </div>
+              
+              <div class="step-item" 
+                   [class.active]="ingestionStatus?.processingDetails?.extractingText"
+                   [class.completed]="!ingestionStatus?.processingDetails?.extractingText && hasStepCompleted('extractingText')">
+                <div class="step-indicator">
+                  <svg *ngIf="!ingestionStatus?.processingDetails?.extractingText && hasStepCompleted('extractingText')" 
+                       width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="20,6 9,17 4,12"/>
+                  </svg>
+                  <div *ngIf="ingestionStatus?.processingDetails?.extractingText" class="mini-spinner"></div>
+                  <div *ngIf="!ingestionStatus?.processingDetails?.extractingText && !hasStepCompleted('extractingText')" class="step-dot"></div>
+                </div>
+                <span class="step-label">Extracting</span>
+              </div>
+              
+              <div class="step-item" 
+                   [class.active]="ingestionStatus?.processingDetails?.creatingChunks"
+                   [class.completed]="!ingestionStatus?.processingDetails?.creatingChunks && hasStepCompleted('creatingChunks')">
+                <div class="step-indicator">
+                  <svg *ngIf="!ingestionStatus?.processingDetails?.creatingChunks && hasStepCompleted('creatingChunks')" 
+                       width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="20,6 9,17 4,12"/>
+                  </svg>
+                  <div *ngIf="ingestionStatus?.processingDetails?.creatingChunks" class="mini-spinner"></div>
+                  <div *ngIf="!ingestionStatus?.processingDetails?.creatingChunks && !hasStepCompleted('creatingChunks')" class="step-dot"></div>
+                </div>
+                <span class="step-label">Chunking</span>
+              </div>
+              
+              <div class="step-item" 
+                   [class.active]="ingestionStatus?.processingDetails?.generatingEmbeddings"
+                   [class.completed]="!ingestionStatus?.processingDetails?.generatingEmbeddings && hasStepCompleted('generatingEmbeddings')">
+                <div class="step-indicator">
+                  <svg *ngIf="!ingestionStatus?.processingDetails?.generatingEmbeddings && hasStepCompleted('generatingEmbeddings')" 
+                       width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="20,6 9,17 4,12"/>
+                  </svg>
+                  <div *ngIf="ingestionStatus?.processingDetails?.generatingEmbeddings" class="mini-spinner"></div>
+                  <div *ngIf="!ingestionStatus?.processingDetails?.generatingEmbeddings && !hasStepCompleted('generatingEmbeddings')" class="step-dot"></div>
+                </div>
+                <span class="step-label">AI Embeddings</span>
+              </div>
+              
+              <div class="step-item" 
+                   [class.active]="ingestionStatus?.processingDetails?.generatingInsights"
+                   [class.completed]="!ingestionStatus?.processingDetails?.generatingInsights && hasStepCompleted('generatingInsights')">
+                <div class="step-indicator">
+                  <svg *ngIf="!ingestionStatus?.processingDetails?.generatingInsights && hasStepCompleted('generatingInsights')" 
+                       width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="20,6 9,17 4,12"/>
+                  </svg>
+                  <div *ngIf="ingestionStatus?.processingDetails?.generatingInsights" class="mini-spinner"></div>
+                  <div *ngIf="!ingestionStatus?.processingDetails?.generatingInsights && !hasStepCompleted('generatingInsights')" class="step-dot"></div>
+                </div>
+                <span class="step-label">Insights</span>
+              </div>
+            </div>
+            
+            <div class="current-step" *ngIf="ingestionStatus?.currentStep">
+              <span class="step-indicator">•</span>
+              <span>{{ ingestionStatus!.currentStep }}</span>
+            </div>
+          </div>
+          
+          <!-- Processing Summary -->
+          <div class="processing-summary" *ngIf="ingestionStatus && (ingestionStatus.processedUrls.length > 0 || ingestionStatus.failedUrls.length > 0 || ingestionStatus.unchangedUrls.length > 0)">
+            <div class="summary-stats">
+              <div class="stat-item success" *ngIf="ingestionStatus.processedUrls.length > 0">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="20,6 9,17 4,12"/>
+                </svg>
+                <span>{{ ingestionStatus.processedUrls.length }} processed</span>
+              </div>
+              <div class="stat-item unchanged" *ngIf="ingestionStatus.unchangedUrls.length > 0">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M12 6v6l4 2"/>
+                </svg>
+                <span>{{ ingestionStatus.unchangedUrls.length }} unchanged</span>
+              </div>
+              <div class="stat-item error" *ngIf="ingestionStatus.failedUrls.length > 0">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="15" y1="9" x2="9" y2="15"/>
+                  <line x1="9" y1="9" x2="15" y2="15"/>
+                </svg>
+                <span>{{ ingestionStatus.failedUrls.length }} failed</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="loading-features">
+          <div class="feature-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 11l3 3L22 4"/>
+              <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+            </svg>
+            <span>Extracting and processing content</span>
+          </div>
+          <div class="feature-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 11l3 3L22 4"/>
+              <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+            </svg>
+            <span>Generating AI embeddings for search</span>
+          </div>
+          <div class="feature-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 11l3 3L22 4"/>
+              <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+            </svg>
+            <span>Precomputing insights and summaries</span>
+          </div>
+        </div>
+        
+        <div class="loading-status" *ngIf="ingestionStatus && ingestionStatus.lastError">
+          <div class="error-message">
+            <div class="error-content">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="15" y1="9" x2="9" y2="15"/>
+                <line x1="9" y1="9" x2="15" y2="15"/>
+              </svg>
+              <span>{{ ingestionStatus.lastError }}</span>
+            </div>
+            <button class="retry-button" (click)="retryIngestion()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 4v6h6"/>
+                <path d="M3.51 15a9 9 0 102.13-9.36L1 10"/>
+              </svg>
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Welcome State (when no messages and not loading) -->
+    <div class="welcome-state" *ngIf="!isSystemLoading && messages.length === 0">
+      <div class="welcome-content">
+        <h1 class="welcome-title">How can I help you today?</h1>
+        
+        <!-- Quick Action Cards -->
+        <div class="quick-actions">
+          <div class="action-card" *ngFor="let card of dataCards" (click)="selectCard(card)">
+            <div class="action-content">
+              <h3 class="action-title">{{ card.title }}</h3>
+              <p class="action-description">{{ card.description }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat Messages -->
+    <div class="chat-container" *ngIf="messages.length > 0">
+      <div class="messages-container" #messagesContainer>
+        <div class="message-wrapper" *ngFor="let message of messages; let i = index">
+          <div class="message" [ngClass]="'message-' + message.role.toLowerCase()">
+            <div class="message-avatar">
+              <div class="avatar" [ngClass]="message.role.toLowerCase()">
+                <svg *ngIf="message.role === 'You'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                </svg>
+                <svg *ngIf="message.role === 'Bot'" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                </svg>
+              </div>
+            </div>
+            <div class="message-content">
+              <div class="message-text">{{ message.content }}</div>
+              <div *ngIf="message.citations && message.citations.length > 0" class="message-citations">
+                <small>Sources: {{ formatCitations(message.citations) }}</small>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Loading indicator -->
+        <div class="message-wrapper" *ngIf="isLoading">
+          <div class="message message-bot">
+            <div class="message-avatar">
+              <div class="avatar bot">
+                <div class="loading-dots">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+              </div>
+            </div>
+            <div class="message-content">
+              <div class="message-text">Thinking...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Input Area -->
+    <div class="input-area">
+      <div class="input-container">
+        <form class="message-form" (ngSubmit)="search()">
+          <div class="input-wrapper">
+            <textarea 
+              [(ngModel)]="searchQuery" 
+              name="message"
+              placeholder="Ask me about your documents..." 
+              [disabled]="isLoading"
+              class="message-input"
+              rows="1"
+              (keydown)="onKeyDown($event)"
+              #messageInput>
+            </textarea>
+            <button 
+              type="submit" 
+              class="send-button" 
+              [disabled]="!searchQuery.trim() || isLoading"
+              [class.active]="searchQuery.trim() && !isLoading">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+                <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+              </svg>
+            </button>
+          </div>
+        </form>
+        <div class="input-footer">
+          <p>AI responses may contain errors. Please verify important information.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Document Panel -->
+  <app-document-panel
+    [documents]="documents"
+    [isLoading]="isLoadingDocuments || (ingestionStatus?.isLoading === true)"
+    [ingestionStatus]="ingestionStatus"
+    (documentOpened)="onDocumentOpened($event)"
+    (articleAdded)="onArticleAdded($event)"
+    (retryIngestionRequested)="retryIngestion()">
+  </app-document-panel>
+</div>
